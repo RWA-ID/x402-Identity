@@ -73,6 +73,13 @@ another host and the origin half of the check is made against the URL you asked 
 Needs `@priors/x402` with the `extensions` field in the `beforePay` context ([priors-agents/priors#26](https://github.com/priors-agents/priors/pull/26)).
 On an older version the hook refuses every payment with a message saying so, rather than silently checking nothing.
 
+## Other naming roots (`.asi`)
+
+`verifyPayee(pr, origin, reader, { namespace })` and `payeeCheck({ reader, namespace })` take an optional `namespace`
+(`{ tld, nameWrapper, gracePeriod }`). The default is `.eth` (`ETH_NAMESPACE`). For another ENSv1-shaped root, pass that
+root's namespace together with a reader over its contracts. [`@asi-names/payee`](https://www.npmjs.com/package/@asi-names/payee)
+does both for `.asi` (`verifyAsiPayee`, `asiPayeeCheck`).
+
 ## Verdicts
 
 `true` / `false` / `"inconclusive"`, with a reason from a closed set: `payee-bound`, `name-not-normalized`, `origin-not-listed`, `payto-not-listed`, `name-expired`, `name-in-grace`, `no-records`, `resolution-failed`, `unsupported-name`.

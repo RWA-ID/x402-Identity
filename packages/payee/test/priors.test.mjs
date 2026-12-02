@@ -126,3 +126,12 @@ test("a payer too old to pass extensions fails closed, not open", async () => {
   const { extensions, ...old } = ctx();
   await assert.rejects(payeeCheck({ reader: reader() })(Object.freeze(old)), (e) => e instanceof PayeeRefused && /upgrade it/.test(e.message));
 });
+
+test("namespace: a .asi payee is paid when the hook is given the .asi root", async () => {
+  const ASI_WRAPPER = "0xDbD333d657a56fA884Df3661B14460C8d9165b5E";
+  const asi = { ...reader(), registryOwner: () => Promise.resolve(ASI_WRAPPER) };
+  const namespace = { tld: "asi", nameWrapper: ASI_WRAPPER, gracePeriod: 90n * 24n * 3600n };
+  await payeeCheck({ reader: asi, namespace })(ctx({ name: "agent.x402.asi" }));
+  // Without the namespace the hook stays .eth-only and holds the payment.
+  await assert.rejects(payeeCheck({ reader: asi })(ctx({ name: "agent.x402.asi" })), refusedWith("unsupported-name"));
+});

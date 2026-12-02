@@ -11,8 +11,11 @@ export {
   PAYTO_KEY,
   ETH_GRACE_PERIOD,
   PARENT_CANNOT_CONTROL,
+  ETH_NAMESPACE,
+  type Namespace,
+  type VerifyOptions,
   type PayeeVerdict,
   type PaymentRequiredLike,
   type Reason,
 } from "./verify.js";
-export { viemReader, ENS_REGISTRY, NAME_WRAPPER, BASE_REGISTRAR, ENSV2_ETH_REGISTRY, ENSV2_GRACE_PERIOD, type EnsReader } from "./reader.js";
+export { viemReader, nullIfUnset, isRevert, ENS_REGISTRY, NAME_WRAPPER, BASE_REGISTRAR, ENSV2_ETH_REGISTRY, ENSV2_GRACE_PERIOD, type EnsReader } from "./reader.js";

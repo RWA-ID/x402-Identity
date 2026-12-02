@@ -9,7 +9,7 @@
 // (nothing read, borrowed or signed), with this error as `cause`.
 
 import type { EnsReader } from "./reader.js";
-import { declaredName, toOrigin, verifyPayee, type PayeeVerdict } from "./verify.js";
+import { declaredName, toOrigin, verifyPayee, type Namespace, type PayeeVerdict } from "./verify.js";
 
 /** The fields of @priors/x402's beforePay context this hook reads. */
 export interface BeforePayContext {
@@ -26,6 +26,12 @@ export interface BeforePayContext {
 export interface PayeeCheckOptions {
   /** Ethereum mainnet reader, e.g. `viemReader(createPublicClient({ chain: mainnet, transport: http(RPC) }))`. */
   reader: EnsReader;
+  /**
+   * Naming root to verify against; defaults to `.eth`. Another root passes its
+   * own with a reader over its contracts, e.g. `@asi-names/payee`'s
+   * `{ reader: asiReader(client), namespace: ASI_NAMESPACE }`.
+   */
+  namespace?: Namespace;
   /**
    * When a 402 declares no payee name:
    * - "if-declared" (default): pay. Only a name that IS declared has to hold.
@@ -76,7 +82,7 @@ function abortable<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> {
  * (the payTo half still holds: the payTo must be listed on the name).
  */
 export function payeeCheck(opts: PayeeCheckOptions) {
-  const { reader, missing = "if-declared", inconclusive = "refuse", onVerdict } = opts;
+  const { reader, namespace, missing = "if-declared", inconclusive = "refuse", onVerdict } = opts;
   if (!reader || typeof reader.text !== "function") throw new TypeError("payeeCheck: `reader` (an EnsReader) is required");
   if (missing !== "if-declared" && missing !== "require") throw new TypeError(`payeeCheck: bad \`missing\`: ${missing}`);
   if (inconclusive !== "refuse" && inconclusive !== "allow") throw new TypeError(`payeeCheck: bad \`inconclusive\`: ${inconclusive}`);
@@ -99,7 +105,7 @@ export function payeeCheck(opts: PayeeCheckOptions) {
     const origin = toOrigin(ctx.resource);
     if (!origin) throw new PayeeRefused(`payee-name: cannot check ${name}: the requested URL is not http(s)`, null);
 
-    const verdicts = await abortable(verifyPayee(pr, origin, reader), ctx.signal);
+    const verdicts = await abortable(verifyPayee(pr, origin, reader, { namespace }), ctx.signal);
     const v = verdicts?.[0];
     if (!v) throw new PayeeRefused(`payee-name: no verdict for ${name}`, null);
     onVerdict?.(v, ctx);

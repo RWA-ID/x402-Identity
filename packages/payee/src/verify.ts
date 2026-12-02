@@ -1,4 +1,4 @@
-import { isAddress, getAddress, hexToBytes, isHex, zeroAddress } from "viem";
+import { isAddress, getAddress, hexToBytes, isHex, zeroAddress, type Address } from "viem";
 import { normalize, toCoinType } from "viem/ens";
 import { NAME_WRAPPER, type EnsReader } from "./reader.js";
 
@@ -10,6 +10,26 @@ export const PAYTO_KEY = "org.x402.payto";
 export const ETH_GRACE_PERIOD = 90n * 24n * 60n * 60n;
 /** NameWrapper fuse: the parent can no longer replace or rewrite this name. */
 export const PARENT_CANNOT_CONTROL = 0x10000;
+
+/**
+ * The naming root a verifier trusts. Defaults to ENS's `.eth`. Another
+ * ENSv1-shaped root (its own registry, BaseRegistrar and NameWrapper, such as
+ * `.asi`) passes its own; the reader must then read that root's contracts.
+ */
+export interface Namespace {
+  /** Top-level label the declared name must end in, e.g. "eth". */
+  tld: string;
+  /** The root's NameWrapper: a subname whose registry owner is this is read as wrapped. */
+  nameWrapper: Address;
+  /** Seconds a second-level name keeps resolving after it expires, when the reader has no secondLevel(). */
+  gracePeriod: bigint;
+}
+
+export const ETH_NAMESPACE: Namespace = { tld: "eth", nameWrapper: NAME_WRAPPER, gracePeriod: ETH_GRACE_PERIOD };
+
+export interface VerifyOptions {
+  namespace?: Namespace;
+}
 
 /** Closed, append-only set (spec: Reason codes). */
 export type Reason =
@@ -136,7 +156,9 @@ export async function verifyPayee(
   pr: PaymentRequiredLike,
   origin: string,
   reader: EnsReader,
+  options: VerifyOptions = {},
 ): Promise<PayeeVerdict[] | null> {
+  const ns = options.namespace ?? ETH_NAMESPACE;
   const declared = declaredName(pr);
   if (declared === undefined) return null;
 
@@ -162,7 +184,7 @@ export async function verifyPayee(
   }
   const name = declared;
   const labels = name.split(".");
-  if (labels.length < 2 || labels[labels.length - 1] !== "eth") {
+  if (labels.length < 2 || labels[labels.length - 1] !== ns.tld) {
     return all({ verdict: "inconclusive", reason: "unsupported-name", name });
   }
 
@@ -183,7 +205,7 @@ export async function verifyPayee(
     extendedResolver: boolean | "unknown";
   };
   try {
-    resolved = await resolveAll(reader, name, labels, networks);
+    resolved = await resolveAll(reader, name, labels, networks, ns);
   } catch (err) {
     if (!(err instanceof ReadFailed)) throw err;
     return all({
@@ -265,8 +287,8 @@ export async function verifyPayee(
   });
 }
 
-async function resolveAll(reader: EnsReader, name: string, labels: string[], networks: string[]) {
-  // Ancestors from the name itself up to the .eth second-level name.
+async function resolveAll(reader: EnsReader, name: string, labels: string[], networks: string[], ns: Namespace) {
+  // Ancestors from the name itself up to the second-level name.
   const path = labels.slice(0, -1).map((_, i) => labels.slice(i).join("."));
   const secondLevel = path[path.length - 1];
   const subnames = path.slice(0, -1);
@@ -290,12 +312,12 @@ async function resolveAll(reader: EnsReader, name: string, labels: string[], net
         const label = labels[labels.length - 2];
         return reader.secondLevel
           ? reader.secondLevel(label)
-          : reader.nameExpires(label).then((expiry) => ({ expiry, grace: ETH_GRACE_PERIOD }));
+          : reader.nameExpires(label).then((expiry) => ({ expiry, grace: ns.gracePeriod }));
       }),
       Promise.all(
         subnames.map(async (node) => {
           const owner = await read(() => reader.registryOwner(node));
-          const wrapped = owner.toLowerCase() === NAME_WRAPPER.toLowerCase();
+          const wrapped = owner.toLowerCase() === ns.nameWrapper.toLowerCase();
           return { node, wrapped, data: wrapped ? await read(() => reader.wrapperData(node)) : null };
         }),
       ),
@@ -322,7 +344,7 @@ async function resolveAll(reader: EnsReader, name: string, labels: string[], net
     }
   }
 
-  // The .eth registrar cannot touch a second-level name's records. Each
+  // The registrar cannot touch a second-level name's records. Each
   // subname level is safe from its parent only when wrapped with
   // PARENT_CANNOT_CONTROL burned; every level must hold, or an ancestor's
   // owner can rewrite the whole subtree.

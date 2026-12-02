@@ -279,3 +279,44 @@ test("a failed secondLevel read is inconclusive, never expired", async () => {
   assert.equal(v.verdict, "inconclusive");
   assert.equal(v.reason, "resolution-failed");
 });
+
+// --- namespace option (another ENSv1-shaped root, e.g. .asi) ---
+const ASI_WRAPPER = "0xDbD333d657a56fA884Df3661B14460C8d9165b5E";
+const ASI = { tld: "asi", nameWrapper: ASI_WRAPPER, gracePeriod: 90n * 24n * 3600n };
+
+function asiReader(opts = {}) {
+  const r = reader({ wrapped: {}, ...opts });
+  const wrapped = opts.wrapped ?? { "weather.agent.asi": { owner: OTHER, fuses: PARENT_CANNOT_CONTROL, expiry: NOW + 10n * YEAR } };
+  return { ...r, registryOwner: async (node) => (wrapped[node] ? ASI_WRAPPER : OTHER), wrapperData: async (node) => wrapped[node] };
+}
+
+test("namespace: a .eth name is unsupported under the .asi root", async () => {
+  const [v] = await verifyPayee(challenge(), ORIGIN, asiReader(), { namespace: ASI });
+  assert.equal(v.verdict, "inconclusive");
+  assert.equal(v.reason, "unsupported-name");
+});
+
+test("namespace: default stays .eth, so a .asi name is unsupported", async () => {
+  const [v] = await verifyPayee(challenge("weather.agent.asi"), ORIGIN, asiReader());
+  assert.equal(v.reason, "unsupported-name");
+});
+
+test("namespace: .asi subname bound, wrapper read from the namespace", async () => {
+  const [v] = await verifyPayee(challenge("weather.agent.asi"), ORIGIN, asiReader(), { namespace: ASI });
+  assert.equal(v.verdict, true);
+  assert.equal(v.parent_can_control, false);
+});
+
+test("namespace: the ENS NameWrapper does not count as wrapped under .asi", async () => {
+  const r = { ...asiReader(), registryOwner: async () => NAME_WRAPPER };
+  const [v] = await verifyPayee(challenge("weather.agent.asi"), ORIGIN, r, { namespace: ASI });
+  assert.equal(v.parent_can_control, true);
+});
+
+test("namespace: grace period comes from the namespace", async () => {
+  const short = { ...ASI, gracePeriod: 10n };
+  const [v] = await verifyPayee(challenge("agent.asi"), ORIGIN, asiReader({ slExpiry: NOW - 20n }), { namespace: short });
+  assert.equal(v.reason, "name-expired");
+  const [g] = await verifyPayee(challenge("agent.asi"), ORIGIN, asiReader({ slExpiry: NOW - 5n }), { namespace: short });
+  assert.equal(g.reason, "name-in-grace");
+});

@@ -201,7 +201,7 @@ export function viemReader(client: PublicClient): EnsReader {
  */
 const UNSET_ERRORS = new Set(["ResolverNotFound", "ResolverNotContract", "UnsupportedResolverProfile"]);
 
-function nullIfUnset(err: unknown): null {
+export function nullIfUnset(err: unknown): null {
   if (err instanceof BaseError) {
     const revert = err.walk((e) => e instanceof ContractFunctionRevertedError);
     if (revert instanceof ContractFunctionRevertedError && UNSET_ERRORS.has(revert.data?.errorName ?? "")) {
@@ -212,7 +212,7 @@ function nullIfUnset(err: unknown): null {
 }
 
 /** A plain contract revert (e.g. a resolver without ERC-165), as opposed to a failed request. */
-function isRevert(err: unknown): boolean {
+export function isRevert(err: unknown): boolean {
   return (
     err instanceof BaseError &&
     err.walk((e) => e instanceof ContractFunctionRevertedError || e instanceof ContractFunctionZeroDataError) !== null
