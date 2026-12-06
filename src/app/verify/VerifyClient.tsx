@@ -764,7 +764,7 @@ extensions: {
                 <a className="verify-link" href="https://www.npmjs.com/package/@x402identity/payee" target="_blank" rel="noreferrer">
                   @x402identity/payee
                 </a>
-                . How it works:{" "}
+                , or from a terminal with <span className="mono">npx @x402identity/payee check &lt;url&gt;</span>. How it works:{" "}
                 <a
                   className="verify-link"
                   href="https://github.com/RWA-ID/x402-Identity/blob/main/specs/extensions/payee-name.md"

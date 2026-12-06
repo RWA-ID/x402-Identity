@@ -501,7 +501,8 @@ export default function Home() {
               <div className="fuse-row">
                 <div className="k">TOOLS</div>
                 <div className="v">
-                  <span className="mono">@x402identity/payee</span> for clients, and the{" "}
+                  <span className="mono">@x402identity/payee</span> for clients,{" "}
+                  <span className="mono">npx @x402identity/payee check &lt;url&gt;</span> for terminals and CI, and the{" "}
                   <span className="mono">verify_payee</span> tool in <span className="mono">@x402identity/mcp</span> for agents.
                 </div>
               </div>
