@@ -1,11 +1,14 @@
 {
   "name": "@x402identity/payee",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Verify the x402 payee-name extension: an ENS name binds the origin and payTo of a 402 challenge.",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "bin": {
+    "x402-payee": "./dist/cli.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

@@ -33,6 +33,31 @@ Then add to your 402 response:
 "extensions": { "payee-name": { "info": { "name": "weather.402api.eth" } } }
 ```
 
+## Check an endpoint from the command line
+
+```sh
+npx @x402identity/payee check https://weather.example.workers.dev/v1/forecast
+```
+
+```
+https://weather.example.workers.dev -> weather.402api.eth
+PASS  eip155:8453  0x…  payee-bound
+```
+
+It requests the URL without paying, decodes the 402 and checks every offer against the origin it contacted. It
+follows no redirects: a redirect is reported, so you can check the URL it points to.
+
+| Option | |
+|---|---|
+| `--name <name>` | Check as if the 402 declared this name: preview your records before you ship the extension |
+| `--method <verb>` | HTTP method for the unpaid request (default `GET`) |
+| `--rpc <url>` | Ethereum mainnet RPC (default: public endpoints) |
+| `--json` | Print the verdicts as JSON |
+
+Exit codes: `0` every offer bound, `1` at least one not bound, `2` inconclusive (a read failed or the name has no
+records yet; not a failed check), `3` nothing to check (no 402, or no payee name declared). Use it in CI to catch
+records that drift after you move your treasury.
+
 ## Check payees before paying with Priors (`@x402identity/payee/priors`)
 
 A ready-made `beforePay` hook for [`@priors/x402`](https://github.com/priors-agents/priors)'s `createPayer`. It runs after
