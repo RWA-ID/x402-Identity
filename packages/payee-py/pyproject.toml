@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "x402identity-payee"
+version = "0.1.0"
+description = "Verify x402 payees by their ENS name: the name's onchain records bind the origin and payTo (payee-name extension)."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+dependencies = [
+  "pycryptodome>=3.18",
+  "ens-normalize>=3.0",
+]
+keywords = ["x402", "ens", "payee-name", "payments", "agents"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+]
+
+[project.urls]
+Homepage = "https://x402id.dev"
+Source = "https://github.com/RWA-ID/x402-Identity/tree/main/packages/payee-py"
+Spec = "https://github.com/RWA-ID/x402-Identity/blob/main/specs/extensions/payee-name.md"
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["live: reads Ethereum mainnet (set ETH_RPC_URL)"]
+addopts = "-m 'not live'"
