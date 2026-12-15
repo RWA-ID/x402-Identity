@@ -39,3 +39,6 @@ next-env.d.ts
 /artifacts
 /cache
 /typechain-types
+
+# Working drafts of GitHub posts and replies (not part of the spec)
+specs/drafts/
