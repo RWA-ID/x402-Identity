@@ -10,6 +10,9 @@
   // api.x402id.dev is an ADDED hostname, never a replacement.
   "workers_dev": true,
   "routes": [{ "pattern": "api.x402id.dev", "custom_domain": true }],
+  // The site's mint counter (/v1/mints, src/mints.ts): a log index the cron tops up.
+  "kv_namespaces": [{ "binding": "LOG_INDEX", "id": "e85d51ec46114eb596f08454c4e8f3a3" }],
+  "triggers": { "crons": ["*/5 * * * *"] },
   // 30 /v1/challenge reads per minute per IP.
   "ratelimits": [
     { "name": "CHALLENGE_LIMITER", "namespace_id": "4021", "simple": { "limit": 30, "period": 60 } }

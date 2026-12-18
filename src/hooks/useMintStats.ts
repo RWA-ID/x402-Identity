@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePublicClient, useWatchContractEvent } from "wagmi";
+import { useWatchContractEvent } from "wagmi";
 import { mainnet } from "wagmi/chains";
 import { ADDRESSES, REGISTRAR_ABI } from "@/lib/contracts";
 
@@ -13,43 +13,40 @@ export type LastMint = {
   timestamp: number | null;
 };
 
+/** Mint count + latest mint (workers/availability, /v1/mints). Absolute: the site is also served from IPFS. */
+const MINTS_API = "https://api.x402id.dev/v1/mints";
+
 export function useMintStats() {
   // Registrar lives on mainnet only — never follow the wallet's chain.
   const chainId = mainnet.id;
   const addr = ADDRESSES.mainnet.registrar;
-  const client = usePublicClient({ chainId });
 
   const [total, setTotal] = useState<number | null>(null);
   const [last, setLast] = useState<LastMint | null>(null);
 
   useEffect(() => {
-    if (!client) return;
     let cancelled = false;
 
     (async () => {
       try {
-        // Every mint since the registrar was deployed, in one request: the site key
-        // is on a paid Alchemy plan, which has no block-range cap on eth_getLogs.
-        const logs = await client.getContractEvents({
-          address: addr,
-          abi: REGISTRAR_ABI,
-          eventName: "SubnameMinted",
-          fromBlock: 0n,
-          toBlock: "latest",
-        });
-        if (cancelled) return;
-        setTotal(logs.length);
-
-        const newest = logs[logs.length - 1];
-        if (!newest) return;
-        const block = await client.getBlock({ blockNumber: newest.blockNumber });
-        if (cancelled) return;
+        // The mint history comes from the API's log index: asking an RPC for every mint since
+        // the registrar was deployed is one eth_getLogs over ~2M blocks, and Alchemy caps
+        // eth_getLogs at 10,000 blocks from 2027-02-01. New mints after this arrive live below.
+        const res = await fetch(MINTS_API, { cache: "no-store" });
+        if (!res.ok) return;
+        const stats = (await res.json()) as {
+          total: number;
+          last: { parentNode: string; label: string; minter: string; blockNumber: string; timestamp: number | null } | null;
+        };
+        if (cancelled || typeof stats.total !== "number") return;
+        setTotal(stats.total);
+        if (!stats.last) return;
         setLast({
-          parentNode: newest.args.parentNode as `0x${string}`,
-          label: newest.args.label as string,
-          minter: newest.args.minter as `0x${string}`,
-          blockNumber: newest.blockNumber,
-          timestamp: Number(block.timestamp) * 1000,
+          parentNode: stats.last.parentNode as `0x${string}`,
+          label: stats.last.label,
+          minter: stats.last.minter as `0x${string}`,
+          blockNumber: BigInt(stats.last.blockNumber),
+          timestamp: stats.last.timestamp,
         });
       } catch {
         // network failure — leave nulls so UI shows placeholder
@@ -59,7 +56,7 @@ export function useMintStats() {
     return () => {
       cancelled = true;
     };
-  }, [client, addr]);
+  }, []);
 
   useWatchContractEvent({
     chainId,

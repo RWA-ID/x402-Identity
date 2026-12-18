@@ -24,6 +24,8 @@ import agentRegistration from "./agent-registration.json";
 import { checkTarget, readChallenge } from "./challenge.js";
 import { x402Manifest } from "./well-known.js";
 import { readManifest } from "./manifest.js";
+import { type KvLike, readLogs } from "./logIndex.js";
+import { mintsSource, mintStats } from "./mints.js";
 
 type Env = {
   CDP_API_KEY_ID: string;
@@ -33,6 +35,10 @@ type Env = {
   // catalogs the route in the Bazaar / agentic.market.
   TEST_FACILITATOR_URL?: string;
   MAINNET_RPC_URL?: string;
+  // The site's Alchemy URL, for the mint index (/v1/mints): public RPCs refuse old logs.
+  MINTS_RPC_URL?: string;
+  // The mint log index (src/mints.ts), topped up by the cron.
+  LOG_INDEX?: KvLike;
   PUBLIC_URL: string;
   // Rate limiting binding for the free /v1/challenge route (wrangler.jsonc).
   CHALLENGE_LIMITER?: { limit(opts: { key: string }): Promise<{ success: boolean }> };
@@ -170,6 +176,19 @@ function getPayment(env: Env) {
   return payment;
 }
 
+// MINTS_RPC_URL is the site's own Alchemy key (the browser bundle carries it too). Its
+// allowlist admits only x402id.dev, which Alchemy checks on the Origin and Referer headers (both needed).
+function mintsClient(env: Env) {
+  return createPublicClient({
+    chain: mainnet,
+    transport: http(env.MINTS_RPC_URL || "https://ethereum-rpc.publicnode.com", {
+      retryCount: 2,
+      timeout: 20_000,
+      fetchOptions: { headers: { Origin: SITE.replace(/\/$/, ""), Referer: SITE } },
+    }),
+  });
+}
+
 function client(env: Env) {
   const transports = [
     ...(env.MAINNET_RPC_URL ? [http(env.MAINNET_RPC_URL)] : []),
@@ -213,6 +232,18 @@ app.get("/.well-known/x402", (c) => {
   });
   c.header("Cache-Control", "public, max-age=300");
   return c.json(manifest);
+});
+
+// Free — the site's mint counter: how many names were minted, and the latest one.
+app.get("/v1/mints", async (c) => {
+  try {
+    const stats = await mintStats(mintsClient(c.env), REGISTRAR, c.env.LOG_INDEX);
+    c.header("Cache-Control", "public, max-age=30");
+    return c.json(stats);
+  } catch (e) {
+    console.error("mint stats failed", e instanceof Error ? e.message.split("\n")[0] : e);
+    return c.json({ error: "Could not read Ethereum mainnet right now. Try again." }, 502);
+  }
 });
 
 // Free — reads another endpoint's 402 terms for the site's /verify/ page,
@@ -285,4 +316,12 @@ app.get("/v1/availability/:name", async (c) => {
   });
 });
 
-export default app;
+export default {
+  fetch: app.fetch,
+  /** Every 5 minutes: keep the mint index level with the chain, so requests read a short tail. */
+  async scheduled(_event: unknown, env: Env) {
+    if (!env.LOG_INDEX) return;
+    const logs = await readLogs(mintsSource(mintsClient(env), REGISTRAR), env.LOG_INDEX, { persist: true });
+    console.log(`mint index: ${logs.length} mints`);
+  },
+};
